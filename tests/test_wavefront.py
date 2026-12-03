@@ -1,39 +1,25 @@
-"""Tests for BFS value-map propagation, using local grid-utility fixtures."""
+
+"""Member 2 — BFS tests using the integrated grid utilities."""
 
 from pathlib import Path
 import unittest
-from unittest.mock import patch
 
-from grid import DIRECTIONS
+import numpy as np
+
+from data_loader import load_example_map, load_maze
+from grid import find_goal
 from wavefront import generate_value_map
 
 
-def _copy_grid(grid):
-    """Local stand-in for M1's copy_map until that dependency is integrated."""
-    return [list(row) for row in grid]
-
-
-def _ordered_neighbors(row, col, rows, cols):
-    """Local stand-in for M1's bounds-checked, ordered neighbor helper."""
-    neighbors = []
-    for row_offset, col_offset in DIRECTIONS:
-        neighbor_row = row + row_offset
-        neighbor_col = col + col_offset
-        if 0 <= neighbor_row < rows and 0 <= neighbor_col < cols:
-            neighbors.append((neighbor_row, neighbor_col))
-    return neighbors
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class WavefrontTests(unittest.TestCase):
-    def generate(self, grid, goal):
-        with patch("wavefront.copy_map", side_effect=_copy_grid), patch(
-            "wavefront.get_neighbors", side_effect=_ordered_neighbors
-        ):
-            return generate_value_map(grid, goal)
 
     def test_single_goal_returns_independent_complete_map(self):
         grid = [[2]]
-        result = self.generate(grid, (0, 0))
+
+        result = generate_value_map(grid, (0, 0))
 
         self.assertEqual(result, [[2]])
         self.assertIsNot(result, grid)
@@ -41,17 +27,26 @@ class WavefrontTests(unittest.TestCase):
 
     def test_diagonal_corner_crossing_is_allowed(self):
         grid = [[2, 1], [1, 0]]
-        self.assertEqual(self.generate(grid, (0, 0)), [[2, 1], [1, 3]])
+
+        self.assertEqual(
+            generate_value_map(grid, (0, 0)),
+            [[2, 1], [1, 3]],
+        )
 
     def test_rectangular_open_grid_has_complete_chebyshev_labels(self):
         grid = [[0] * 5 for _ in range(3)]
         grid[1][2] = 2
+
         expected = [
             [4, 3, 3, 3, 4],
             [4, 3, 2, 3, 4],
             [4, 3, 3, 3, 4],
         ]
-        self.assertEqual(self.generate(grid, (1, 2)), expected)
+
+        self.assertEqual(
+            generate_value_map(grid, (1, 2)),
+            expected,
+        )
 
     def test_obstacles_and_isolated_free_regions_are_preserved(self):
         grid = [
@@ -61,6 +56,7 @@ class WavefrontTests(unittest.TestCase):
             [0, 1, 1, 1, 0],
             [0, 0, 0, 0, 0],
         ]
+
         expected = [
             [0, 0, 0, 0, 0],
             [0, 1, 1, 1, 0],
@@ -68,23 +64,31 @@ class WavefrontTests(unittest.TestCase):
             [0, 1, 1, 1, 0],
             [0, 0, 0, 0, 0],
         ]
-        self.assertEqual(self.generate(grid, (2, 2)), expected)
+
+        self.assertEqual(
+            generate_value_map(grid, (2, 2)),
+            expected,
+        )
 
     def test_small_reference_fixture_and_input_immutability(self):
-        root = Path(__file__).resolve().parents[1]
-
-        def read_grid(filename):
-            path = root / "data" / filename
-            return [
-                [int(cell) for cell in line.split()]
-                for line in path.read_text(encoding="utf-8").splitlines()
-            ]
-
-        grid = read_grid("example_map.txt")
+        grid = load_example_map()
         original = [row[:] for row in grid]
-        expected = read_grid("expected_small_value_map.txt")
 
-        self.assertEqual(self.generate(grid, (2, 17)), expected)
+        expected_path = (
+            ROOT / "data" / "expected_small_value_map.txt"
+        )
+
+        expected = [
+            [int(cell) for cell in line.split()]
+            for line in expected_path.read_text(
+                encoding="utf-8"
+            ).splitlines()
+        ]
+
+        goal = find_goal(grid)
+        result = generate_value_map(grid, goal)
+
+        self.assertEqual(result, expected)
         self.assertEqual(grid, original)
 
     def test_long_corridor_labels_exceed_byte_range(self):
@@ -92,9 +96,80 @@ class WavefrontTests(unittest.TestCase):
         grid[0][299] = 2
         original = [row[:] for row in grid]
 
-        result = self.generate(grid, (0, 299))
+        result = generate_value_map(grid, (0, 299))
 
         self.assertEqual(result[0][0], 301)
         self.assertEqual(result[0][298], 3)
         self.assertEqual(result[0][299], 2)
         self.assertEqual(grid, original)
+
+    def test_numpy_uint8_corridor_prevents_overflow(self):
+        grid = np.zeros((1, 300), dtype=np.uint8)
+        grid[0, 299] = 2
+
+        original = grid.copy()
+
+        result = generate_value_map(grid, (0, 299))
+
+        self.assertEqual(
+            result,
+            [list(range(301, 1, -1))],
+        )
+
+        for cell in result[0]:
+            self.assertIs(type(cell), int)
+
+        self.assertTrue(np.array_equal(grid, original))
+
+    def test_original_large_maze(self):
+        grid = load_maze(ROOT / "data" / "maze.mat")
+        original = [row[:] for row in grid]
+
+        goal = find_goal(grid)
+        result = generate_value_map(grid, goal)
+
+        # Verify dimensions and reference coordinates.
+        self.assertEqual(len(result), 242)
+        self.assertTrue(
+            all(len(row) == 242 for row in result)
+        )
+
+        self.assertEqual(goal, (4, 149))
+        self.assertEqual(result[4][149], 2)
+        self.assertEqual(result[44][3], 2235)
+
+        maximum_label = 0
+        unreachable_cells = 0
+
+        # Verify cell preservation and output types.
+        for row in range(len(grid)):
+            for col in range(len(grid[row])):
+                original_value = grid[row][col]
+                value = result[row][col]
+
+                self.assertIs(type(value), int)
+
+                if original_value == 1:
+                    self.assertEqual(value, 1)
+
+                elif original_value == 2:
+                    self.assertEqual(value, 2)
+
+                else:
+                    self.assertTrue(value == 0 or value >= 3)
+
+                    if value == 0:
+                        unreachable_cells += 1
+
+                if value > maximum_label:
+                    maximum_label = value
+
+        self.assertEqual(maximum_label, 2286)
+        self.assertEqual(unreachable_cells, 0)
+
+        # The original environment must remain unchanged.
+        self.assertEqual(grid, original)
+        self.assertIsNot(result, grid)
+
+        for original_row, result_row in zip(grid, result):
+            self.assertIsNot(original_row, result_row)

@@ -57,34 +57,124 @@ most eight neighbors, so propagation is O(V+E), with E <= 4V. Total time and
 space, including the independent result map and fixed queue, are O(RC). Queue
 enqueue, dequeue, emptiness and size operations are O(1).
 
+
+### Comparison with repeated full-grid scanning
+
+Let N = R * C and D be the maximum shortest-path
+distance from the goal to any reachable cell.
+
+A repeated full-grid scanning approach examines
+all N cells for each wavefront distance level.
+
+Its worst-case running time is O(N * (D + 1)).
+In a long corridor or maze, D can grow linearly
+with N, producing O(N^2) worst-case time.
+
+The FIFO BFS approach avoids repeated full-grid
+scanning by processing each discovered cell once.
+
+Each processed cell examines at most eight neighbors.
+
+| Algorithm | Worst-case time |
+|---|---|
+| FIFO BFS wavefront | O(RC) |
+| Repeated full-grid scanning | O(RC * (D + 1)) |
+| Repeated scanning when D = O(RC) | O((RC)^2) |
+
+Therefore, FIFO BFS is more efficient for large
+environments with long shortest-path distances.
+
+This comparison is theoretical. No alternative
+production scanning algorithm was implemented.
+
+
+
 ## Testing commands, counts and actual results
 
-The tests below ran under the configured Python 3.14.0 interpreter. The bare
-`python` command in this PowerShell session resolved to the Microsoft Store
-alias, so the configured interpreter executable was invoked directly. Replace
-`python` in the equivalent commands below with that executable in this shell.
+The feature branch was synchronized with main after
+Member 1's grid utilities and environment loaders
+were merged.
 
-`python -m unittest discover -s tests -p 'test_queue.py' -v` — 4 tests passed.
+The temporary grid-utility mocks were removed.
+All wavefront tests now use the real copy_map()
+and get_neighbors() functions.
 
-`python -m unittest discover -s tests -p 'test_wavefront.py' -v` — 6 tests
-passed, including the supplied small reference map and a 300-cell corridor.
+Commands executed:
 
-`python -m py_compile queue_structure.py wavefront.py tests\test_queue.py tests\test_wavefront.py` — passed.
+    python -m unittest discover -s tests -p "test_queue.py" -v
 
-`python -m unittest discover -s tests -p 'test_contracts.py' -k public_and_internal -v` — 1 signature-contract test passed.
+    python -m unittest discover -s tests -p "test_wavefront.py" -v
 
-The wavefront tests patch only the M1 grid-copy and ordered-neighbor utilities
-with local fixtures because those dependency functions are still starter
-stubs on this branch. Production `wavefront.py` imports the agreed M1
-interfaces; integration against M1's implementation remains to be run after
-that dependency is available.
+    python -m unittest discover -s tests -p "test_*.py" -v
+
+    python -m compileall -q grid.py data_loader.py queue_structure.py wavefront.py tests
+
+### Integration test results
+
+| Test suite | Passed | Failed |
+|---|---:|---:|
+| Queue | 4 | 0 |
+| Wavefront | 8 | 0 |
+| Member 1 | 23 | 0 |
+| Coordinator contracts | 4 | 0 |
+| Total | 39 | 0 |
+
+Python compilation passed.
+
+The original six wavefront tests were preserved.
+Two additional tests were introduced:
+
+- A NumPy uint8 corridor to verify integer overflow
+  prevention using the real grid-copy implementation.
+- The original 242 x 242 MATLAB maze to verify
+  complete BFS propagation and integration with
+  Member 1's environment loader.
+
+### Large maze verification
+
+| Metric | Observed value |
+|---|---:|
+| Rows | 242 |
+| Columns | 242 |
+| Goal value | 2 |
+| Start value | 2235 |
+| Maximum label | 2286 |
+| Unreachable free cells | 0 |
+
+The original map remains unchanged, and the value
+map contains independent rows of Python integers.
+
+Full public-planner and trajectory tests remain
+outside Member 2's responsibility.
+
 
 ## Challenges, debugging and limitations
 
-The shared grid utilities are not implemented in the current branch. To keep
-ownership boundaries intact, the wavefront unit tests use test-local stand-ins
-and do not alter `grid.py`. The production API assumes a valid grid and a
-valid 0-based goal as specified by the project contract.
+The initial wavefront tests used test-local stand-ins
+because Member 1's shared grid utilities were not
+yet available on this feature branch.
+
+After synchronization with main, those stand-ins
+were removed and the wavefront algorithm was tested
+against the actual shared utilities.
+
+The production API assumes a valid grid and a valid
+zero-based goal, as specified by the project contract.
+
+Input validation belongs to Member 1.
+
+Trajectory extraction and independent output
+validation belong to Member 3.
+
+The queue intentionally does not reuse dequeued slots.
+This is sufficient for BFS because every traversable
+cell is discovered and enqueued at most once.
+
+The complete public-planner integration remains
+dependent on Members 1 and 3.
+
+The final integration-test and documentation updates
+were completed with coordinator assistance.
 
 ## AI assistance / disclosure if required by instructor
 
