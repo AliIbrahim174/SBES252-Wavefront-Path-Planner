@@ -8,6 +8,12 @@ import unittest
 
 import numpy as np
 
+from data_loader import load_example_map, load_maze
+from grid import find_goal
+from value_map_validation import validate_value_map
+from wavefront import generate_value_map
+
+
 from path_validation import calculate_path_length, validate_trajectory
 from trajectory import extract_trajectory, select_next_cell
 
@@ -154,6 +160,128 @@ class PathLengthTests(unittest.TestCase):
         self.assertIsNone(calculate_path_length([]))
         self.assertEqual(calculate_path_length([(0, 0)]), 0)
         self.assertEqual(calculate_path_length([(2, 1), (1, 1), (0, 2)]), 2)
+
+
+
+class OfficialEnvironmentIntegrationTests(unittest.TestCase):
+    """Verify M1, M2 and M3 integration without the public planner."""
+
+    def check_environment(
+        self,
+        grid,
+        start,
+        expected_goal,
+        expected_moves,
+        expected_maximum,
+    ):
+        # Preserve the original environment.
+        original_grid = copy.deepcopy(grid)
+
+        # Member 1: find the goal.
+        goal = find_goal(grid)
+        self.assertEqual(goal, expected_goal)
+
+        # Member 2: generate the complete value map.
+        value_map = generate_value_map(grid, goal)
+
+        # Member 3: independently validate the value map.
+        self.assertTrue(
+            validate_value_map(grid, value_map)
+        )
+
+        # Check known reference values.
+        self.assertEqual(
+            value_map[start[0]][start[1]],
+            expected_moves + 2,
+        )
+
+        self.assertEqual(
+            max(max(row) for row in value_map),
+            expected_maximum,
+        )
+
+        original_values = copy.deepcopy(value_map)
+
+        # Member 3: extract the optimal trajectory.
+        trajectory = extract_trajectory(
+            value_map, start, goal
+        )
+
+        # Verify both endpoints.
+        self.assertTrue(trajectory)
+        self.assertEqual(trajectory[0], start)
+        self.assertEqual(trajectory[-1], goal)
+
+        # Verify optimal path length.
+        self.assertEqual(
+            calculate_path_length(trajectory),
+            expected_moves,
+        )
+
+        self.assertEqual(
+            len(trajectory),
+            expected_moves + 1,
+        )
+
+        # Independently verify the extracted trajectory.
+        self.assertTrue(
+            validate_trajectory(
+                grid,
+                value_map,
+                trajectory,
+                start,
+                goal,
+            )
+        )
+
+        # The internal coordinates must be Python integers.
+        for cell in trajectory:
+            self.assertIsInstance(cell, tuple)
+            self.assertEqual(len(cell), 2)
+
+            for coordinate in cell:
+                self.assertIs(type(coordinate), int)
+
+        # Repeated extraction must produce the same path.
+        self.assertEqual(
+            extract_trajectory(value_map, start, goal),
+            trajectory,
+        )
+
+        # Verify that neither input was modified.
+        self.assertEqual(grid, original_grid)
+        self.assertEqual(value_map, original_values)
+
+        return value_map
+
+    def test_small_official_environment(self):
+        grid = load_example_map()
+
+        value_map = self.check_environment(
+            grid=grid,
+            start=(12, 1),
+            expected_goal=(2, 17),
+            expected_moves=19,
+            expected_maximum=21,
+        )
+
+        # Compare the complete result against the fixture.
+        expected = read_map(
+            "expected_small_value_map.txt"
+        )
+
+        self.assertEqual(value_map, expected)
+
+    def test_large_official_environment(self):
+        grid = load_maze(DATA / "maze.mat")
+
+        self.check_environment(
+            grid=grid,
+            start=(44, 3),
+            expected_goal=(4, 149),
+            expected_moves=2233,
+            expected_maximum=2286,
+        )
 
 
 if __name__ == '__main__':

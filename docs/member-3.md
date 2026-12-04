@@ -75,46 +75,160 @@ Let `d(c)` be the true minimum number of moves from cell `c` to the goal.
 | `calculate_path_length` | O(1) | O(1) |
 | `validate_value_map` | O(N) | O(1) |
 
+
 ## Testing commands, counts and actual results
 
-```bash
-python -m unittest discover -s tests -p test_trajectory.py -v
-python -m unittest discover -s tests -p test_value_map_validation.py -v
-python -m unittest discover -s tests -p test_planner.py -v   # after integration
-```
+The feature branch is synchronized with main and
+contains the completed Member 1 and Member 2 modules.
 
-Run on 3 December 2026 with Python 3.11 and 3.13, on a temporary copy of `main` (commit `816cfd2`) plus the Member 3 files:
+All tests use the actual shared grid utilities.
+The official environment integration tests also use
+the actual environment loaders and BFS implementation.
 
-| Test file | Tests | Result |
-|---|---:|---|
-| `test_trajectory.py` | 18 | all pass |
-| `test_value_map_validation.py` | 9 | all pass |
-| `test_planner.py` | 11 | **pending**: 23 errors (including subtests), all `NotImplementedError` from M1's `planner` |
+Commands executed:
 
-Extraction on the small reference value map (`data/expected_small_value_map.txt`) from internal `(12, 1)` to `(2, 17)` gives 20 cells (19 moves), accepted by `validate_trajectory`.
+    python -m unittest discover -s tests -p "test_trajectory.py" -v
 
-Run on 4 December 2026 with Python 3.11, on a temporary copy of `main` (commit `c63e3e3`, which includes M2's queue and BFS) plus the Member 3 files:
+    python -m unittest discover -s tests -p "test_value_map_validation.py" -v
 
-- All tests except `test_planner.py`: 66 of 66 pass.
-- BFS, extraction and both validators called directly (without `planner`):
+    python -m unittest discover -s tests -p "test_*.py" -v
 
-| Map | Start value | Largest value | Moves | `validate_value_map` | `validate_trajectory` |
-|---|---:|---:|---:|---|---|
-| Small | 21 | 21 | 19 | True | True |
-| Large maze | 2235 | 2286 | 2233 | True | True |
+    python -m compileall -q trajectory.py path_validation.py value_map_validation.py tests
 
-The end-to-end tests through `planner` are still pending.
+### Test results
+
+| Test suite | Passed | Failed |
+|---|---:|---:|
+| Coordinator contracts | 4 | 0 |
+| Member 1 | 23 | 0 |
+| Member 2 | 12 | 0 |
+| Trajectory and path validation | 21 | 0 |
+| Value map validation | 9 | 0 |
+| Total | 69 | 0 |
+
+Python compilation passed.
+
+### Regression testing
+
+The trajectory validator explicitly rejects NumPy
+duration scalars (np.timedelta64), which may otherwise
+pass NumPy integer-type checks.
+
+Regression tests cover both day and nanosecond units.
+
+Malformed path coordinates must be rejected by
+returning False rather than raising a type-conversion
+exception.
+
+### Official environment integration
+
+Both supplied environments were tested by directly
+connecting the environment loader, goal lookup,
+BFS wavefront, trajectory extraction and independent
+validation functions.
+
+These tests do not require planner.py.
+
+| Property | Small example | Large maze |
+|---|---:|---:|
+| Start value | 21 | 2235 |
+| Maximum label | 21 | 2286 |
+| Optimal moves | 19 | 2233 |
+| Trajectory coordinates | 20 | 2234 |
+| Value map validation | True | True |
+| Trajectory validation | True | True |
+
+The tests also verify:
+
+- Correct internal start and goal coordinates.
+- Python integer trajectory coordinates.
+- Deterministic extraction.
+- Original environment immutability.
+- Value map immutability.
+- Exact small reference value map.
+
+### Pending public planner tests
+
+The committed tests/test_planner.py remains a
+starter scaffold until Member 1 completes planner.py.
+
+Earlier experimental planner tests were not committed
+as part of this pull request.
+
+The final public-interface tests will be implemented
+and submitted separately after planner integration.
+They are not included in the passing test counts above.
+
 
 ## Challenges, debugging and limitations
 
-- The branch was one commit behind `main`: its `grid.py` was still a stub, so the tests need `main` merged in first.
-- Checking only "every cell has a `v - 1` neighbor" is not enough: a map can pass it and still ignore a shortcut. The "neighbors differ by at most 1" rule catches this (`test_gap_between_neighbors_with_parents`).
-- Negative indexes silently wrap in Python, so path cells are bounds-checked before indexing.
-- Limitations: `validate_trajectory` trusts the value map; `extract_trajectory` only detects corruption along the route it follows; grid and endpoints are assumed valid.
+### Dependency integration
+
+Initially, some shared grid utilities were unavailable
+on the feature branch. The branch has now been
+synchronized with main.
+
+Member 1's grid utilities and environment loaders,
+together with Member 2's BFS algorithm, are available
+and covered by direct integration tests.
+
+### Independent distance verification
+
+Checking only that every reached cell has a neighbor
+labelled v - 1 is insufficient.
+
+A corrupted map may satisfy this condition while
+ignoring a shorter route.
+
+The validator therefore also checks that adjacent
+reached labels differ by at most one and that no
+reached cell touches an unreachable free cell.
+
+### Coordinate validation
+
+Negative Python indices can silently wrap around
+to the opposite side of a sequence.
+
+Coordinates are checked before indexing.
+
+Python booleans and NumPy duration scalars are not
+valid integer coordinates and are explicitly rejected.
+
+### Remaining limitations
+
+Trajectory validation assumes that the original
+grid, value map and supplied endpoints are valid.
+
+The independent value map validator can be called
+first when value map correctness is uncertain.
+
+Trajectory extraction detects corruption along
+the selected route; it is not a replacement for
+complete value map validation.
+
+The final public planner tests remain dependent
+on Member 1's planner.py implementation.
+
+The final coordinate-validation correction and
+official environment integration tests were
+completed with coordinator assistance.
+
+
 
 ## AI assistance / disclosure if required by instructor
 
-The code, tests and this document were drafted with an AI agent (Claude). Member 3 must review and understand them, and follow any instructor disclosure rule.
+The original implementation, unit tests and
+documentation were drafted with Claude.
+
+The coordinator subsequently assisted with code
+review, malformed-coordinate validation,
+regression testing and official environment
+integration testing using ChatGPT.
+
+All contributors must review and understand their
+respective contributions and follow the
+instructor's AI disclosure requirements.
+
 
 ## Video demonstration notes
 
