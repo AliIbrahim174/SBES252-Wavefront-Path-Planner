@@ -137,6 +137,16 @@ class ValidateTrajectoryTests(unittest.TestCase):
 
     def test_start_is_goal(self):
         self.assertTrue(validate_trajectory([[2]], [[2]], [(0, 0)], (0, 0), (0, 0)))
+    def test_rejects_numpy_duration_coordinates(self):
+        for unit in ("D", "ns"):
+            path = [
+                (2, 1),
+                (np.timedelta64(1, unit), 1),
+                (0, 2),
+            ]
+
+            with self.subTest(unit=unit):
+                self.assertFalse(self.check(path))
 
 
 class PathLengthTests(unittest.TestCase):

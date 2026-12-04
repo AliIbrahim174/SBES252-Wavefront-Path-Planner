@@ -10,8 +10,13 @@ from grid import get_neighbors
 
 
 def _is_coordinate(value):
-    """Accept Python and NumPy integers, but not booleans."""
-    return isinstance(value, (int, np.integer)) and not isinstance(value, bool)
+    """Accept Python and NumPy integers, but not booleans or durations."""
+    return (
+        isinstance(value, (int, np.integer))
+        and not isinstance(
+            value, (bool, np.bool_, np.timedelta64)
+        )
+    )
 
 
 def _is_cell(cell):
