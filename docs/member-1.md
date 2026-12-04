@@ -10,17 +10,26 @@ the public planner interface.
 
 Assigned branch: `feature/grid-planner`.
 
+
 | File | Responsibility | Status |
 |---|---|---|
 | `grid.py` | Grid representation and utilities | Complete |
 | `data_loader.py` | Environment loading | Complete |
 | `tests/test_grid.py` | Grid unit tests | Complete |
 | `tests/test_data_loader.py` | Loader unit tests | Complete |
-| `planner.py` | Public planner integration | Pending |
-| `docs/member-1.md` | Contribution documentation | In progress |
+| `planner.py` | Public planner integration | Complete |
+| `docs/member-1.md` | Contribution documentation | Complete |
 
-Planner integration depends on Member 2's wavefront
+Planner integration uses Member 2's wavefront
 propagation and Member 3's trajectory extraction.
+
+Both dependencies have been implemented, tested,
+reviewed and merged into main.
+
+The public planner is implemented on the
+feature/grid-planner branch and is ready for
+its final integration pull request.
+
 
 ## 2. Design and pseudocode
 
@@ -62,8 +71,18 @@ The public trajectory is a list of two-element lists:
 
     [[row, column], ...]
 
-Coordinate conversion will occur exclusively in
-`planner.py` during final integration.
+Public-to-internal coordinate conversion occurs
+in `planner.py` before start validation.
+
+After trajectory extraction, both coordinates
+are incremented by one and returned as lists.
+
+The value map is returned without transposition
+or coordinate conversion.
+
+Member 4 converts public coordinates back to
+internal coordinates when invoking validators
+and visualization functions.
 
 Matrix rows increase downward, and columns increase
 toward the right.
@@ -256,21 +275,35 @@ Both loaders follow the same processing sequence:
 SciPy is used for MAT-file I/O only.
 No external pathfinding algorithm is used.
 
-### 2.9. Planned planner integration
 
-The public planner function will coordinate the
-completed modules without duplicating their algorithms.
+### 2.9. Public planner integration
 
-Planned pseudocode:
+The public planner connects the completed modules
+without duplicating their algorithms.
+
+Its agreed signature is:
+
+    planner(map, start_row, start_column)
+
+The return value is a tuple containing:
+
+- A complete value map as nested Python integer lists.
+- An optimal trajectory as one-based coordinate lists.
+
+Pseudocode:
 
     PLANNER(map, start_row, start_column):
-        Validate map
 
-        Validate public integer coordinate types
+        VALIDATE_MAP(map)
 
-        Convert public start to zero-based coordinates
+        Require integer public coordinates
 
-        Validate internal start
+        start = (
+            int(start_row) - 1,
+            int(start_column) - 1
+        )
+
+        VALIDATE_START(map, start)
 
         goal = FIND_GOAL(map)
 
@@ -280,17 +313,42 @@ Planned pseudocode:
             value_map, start, goal
         )
 
-        Convert internal path to one-based lists
+        public_path = empty list
+
+        FOR each (row, col) in internal_path:
+            Append [row + 1, col + 1] to public_path
 
         RETURN value_map, public_path
 
-The planner must return the complete value map,
-including when the starting cell is unreachable
-or already at the goal.
+The planner reuses Member 1's _is_integer() helper
+to reject invalid coordinate types before conversion.
 
-This section describes planned integration.
-The planner remains unimplemented until the required
-Member 2 and Member 3 algorithms are merged.
+Coordinates are converted to Python integers
+before subtracting one to prevent unsigned
+NumPy integer underflow.
+
+Member 2's BFS algorithm produces the entire
+value map independently of the starting cell.
+
+Member 3's trajectory extraction selects the first
+optimal descending neighbor in the shared
+eight-direction priority order.
+
+The planner handles unreachable starts by returning
+an empty trajectory.
+
+When the start equals the goal, the trajectory
+contains exactly one coordinate.
+
+In both cases, the complete value map is returned.
+
+No file reading, printing, plotting, benchmarking
+or independent output validation occurs inside
+the public planner function.
+
+This separation keeps the public interface
+import-safe and suitable for automated grading.
+
 
 ## 3. Course references
 
@@ -331,6 +389,33 @@ normalizes cells to Python integers.
 Both loaders validate their input before returning
 the agreed grid representation.
 
+
+### Integrated planner correctness
+
+Input validation guarantees a valid rectangular
+environment with exactly one goal and a valid
+traversable starting position.
+
+The public coordinate conversion preserves the
+identity of the selected starting cell.
+
+Member 2's BFS assigns each reachable cell its
+shortest distance from the goal plus two.
+
+Member 3's trajectory extraction repeatedly selects
+an adjacent cell whose value is exactly one smaller.
+
+Consequently, a reachable starting cell with value v
+produces a trajectory containing exactly v - 2 moves.
+
+The final coordinate conversion preserves the path
+while returning the required public one-based format.
+
+The complete value map is generated even when the
+start is unreachable or already at the goal.
+
+No modification of the original environment occurs.
+
 ### 4.2. Complexity analysis
 
 Let:
@@ -351,6 +436,7 @@ Let:
 | `copy_map()` | O(RC) | O(1) | O(RC) |
 | `load_example_map()` | O(RC)* | O(RC)* | O(RC) |
 | `load_maze()` | O(RC)* | O(RC)* | O(RC) |
+| `planner()` | O(RC) | O(RC) | O(RC) |
 
 *For processing valid decoded maps. File-reading and
 decoding costs also depend on the encoded file size.
@@ -369,20 +455,51 @@ Therefore:
     E <= 4V
     V <= R * C
 
-The planned BFS traversal has complexity O(V + E),
-which is bounded by O(RC) for this grid graph.
 
-Trajectory extraction is expected to require O(L)
-time and O(L + 1) returned space.
+The implemented BFS traversal has complexity
+O(V + E), which is bounded by O(RC) for this
+grid graph.
 
-Including initialization and copying, the future
-integrated planner is expected to require:
+Trajectory extraction requires O(L + 1) time
+and O(L + 1) returned space.
+
+The final public coordinate conversion also
+requires O(L + 1) time and returned space.
+
+The integrated planner performs the following:
+
+| Operation | Time complexity |
+|---|---|
+| Map validation | O(RC) |
+| Coordinate type validation | O(1) |
+| Coordinate conversion | O(1) |
+| Start validation | O(1) |
+| Goal lookup | O(RC) |
+| Wavefront propagation | O(RC) |
+| Trajectory extraction | O(L + 1) |
+| Public path conversion | O(L + 1) |
+
+For a reachable start:
+
+    L + 1 <= V <= R * C
+
+A shortest path does not repeat vertices.
+
+Therefore, the overall complexity is:
 
     Time:  O(RC)
     Space: O(RC)
 
-These are theoretical complexity bounds, not
-experimental runtime measurements.
+The space complexity includes the value map,
+fixed-capacity queue, internal path and
+public trajectory.
+
+These are theoretical complexity bounds,
+not measured runtime or memory benchmarks.
+
+Experimental performance evaluation belongs
+to Member 4.
+
 
 ## 5. Testing commands, counts and actual results
 
@@ -454,6 +571,93 @@ These results verify environment loading only.
 They do not establish shortest-path correctness
 or integrated planner performance.
 
+
+### Final planner implementation verification
+
+The planner was implemented after Member 2's
+and Member 3's algorithms were merged into main.
+
+Before planner integration, the merged main branch
+passed all 69 discovered repository tests in
+GitHub Actions.
+
+Post-merge CI evidence:
+
+https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner/actions/runs/47359356150
+
+The committed planner and its production
+dependencies were subsequently reconstructed
+in an isolated AI-assisted Python environment.
+
+Git blob hashes were verified against the
+repository, including the original small map,
+expected small value map and MATLAB maze.
+
+Execution environment:
+
+- Python 3.13.5
+- NumPy 2.3.5
+- SciPy 1.17.0
+
+The independent verification executed 12 temporary
+planner tests without modifying the repository's
+committed test files.
+
+| Verification | Result |
+|---|---|
+| Public function signature | Pass |
+| Small official environment | Pass |
+| Large official environment | Pass |
+| Diagonal corner crossing | Pass |
+| Deterministic tie-breaking | Pass |
+| Start equals goal | Pass |
+| Unreachable start | Pass |
+| NumPy integer compatibility and overflow prevention | Pass |
+| Invalid coordinate rejection | Pass |
+| Invalid map rejection | Pass |
+| Input immutability | Pass |
+| Singleton environment | Pass |
+
+Total: 12 executed, 12 passed, 0 failed.
+
+Test suite execution time: 0.297 seconds.
+
+Python compilation also passed.
+
+The reported execution time includes verification
+and assertions; it is not a planner benchmark.
+
+### Actual public planner results
+
+| Metric | Small environment | Large maze |
+|---|---|---|
+| Dimensions | 14 x 20 | 242 x 242 |
+| Public start | (13, 2) | (45, 4) |
+| Public goal | (3, 18) | (5, 150) |
+| Start value | 21 | 2235 |
+| Optimal moves | 19 | 2233 |
+| Trajectory coordinates | 20 | 2234 |
+| Maximum label | 21 | 2286 |
+| Unreachable free cells | 0 | 0 |
+| Distance invariants | Pass | Pass |
+| Input immutability | Pass | Pass |
+| Deterministic output | Pass | Pass |
+
+The complete small value map matches the
+supplied reference fixture exactly.
+
+These results were observed by executing the
+committed public planner on the supplied
+environment data.
+
+The temporary verification tests do not replace
+Member 3's permanent end-to-end planner tests.
+
+The final repository-wide integration test gate
+and Member 4's experimental benchmarks remain
+separate project tasks.
+
+
 ## 6. Challenges, debugging and limitations
 
 ### Coordinate indexing
@@ -505,22 +709,71 @@ loader module.
 MATLAB matrix orientation is preserved without
 manual transposition.
 
+
+### Dependency integration
+
+The planner initially remained unimplemented
+because wavefront propagation and trajectory
+extraction belonged to other team members.
+
+After both dependencies were merged, the planner
+was implemented using their agreed interfaces.
+
+No other member's production algorithm was
+duplicated inside planner.py.
+
+### Public coordinate normalization
+
+Public coordinates are checked for valid
+integer types before conversion.
+
+NumPy integer scalars are converted to Python
+integers before subtracting one.
+
+This prevents unsigned integer underflow and
+rejects fractional coordinates, booleans and
+NumPy duration values.
+
+### Python environment setup
+
+The local verification initially encountered
+a missing SciPy dependency while importing
+data_loader.py.
+
+The required packages are declared in
+requirements.txt and can be installed using:
+
+    python -m pip install -r requirements.txt
+
+This was an environment setup issue rather
+than a pathfinding algorithm defect.
+
 ### Remaining limitations
 
-The integrated planner is not yet implemented.
+All Member 1 production functions are implemented.
 
-The current implementation depends on the following
-future algorithms:
+The planner depends on:
 
 - Member 2: generate_value_map(grid, goal)
 - Member 3: extract_trajectory(value_map, start, goal)
 
-Full planner correctness, optimal trajectories,
-and integrated runtime measurements remain pending.
+Both dependencies are implemented and integrated.
 
-Any instructor-specific clarification about accepted
-libraries or output containers must be coordinated
-before changing the agreed interfaces.
+The independent public planner checks passed
+on both supplied environments.
+
+Permanent end-to-end planner tests remain
+Member 3's responsibility.
+
+Visualization, runtime benchmarking and final
+experimental results remain Member 4's
+responsibility.
+
+Any instructor-specific clarification regarding
+allowed libraries, standalone submission files
+or output containers must be coordinated
+before changing the agreed public interface.
+
 
 ## 7. AI assistance / disclosure
 
@@ -550,5 +803,13 @@ Suggested demonstration sequence:
 9. Explain the time and space complexity.
 10. Demonstrate the public planner after integration.
 
-The final integrated demonstration will be completed
-after Members 2 and 3 provide their algorithms.
+The public planner is now implemented and can
+be demonstrated on both official environments.
+
+The final video should include the public
+function call, coordinate conversion, complete
+value map, optimal trajectory and the actual
+verification results.
+
+Member 4's visualization and benchmark results
+will support the final integrated demonstration.
