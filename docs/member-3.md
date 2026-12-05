@@ -11,7 +11,7 @@ Branch: `feature/trajectory-validation`
 | `value_map_validation.py` | `validate_value_map` |
 | `tests/test_trajectory.py` | extraction, path validation and path length tests |
 | `tests/test_value_map_validation.py` | valid and deliberately corrupted value maps |
-| `tests/test_planner.py` | end-to-end tests (pending planner integration) |
+| `tests/test_planner.py` | end-to-end tests of the public planner |
 
 The only dependency used by the three modules is Member 1's `grid.get_neighbors`. Coordinates are internal 0-based `(row, col)`.
 
@@ -78,35 +78,31 @@ Let `d(c)` be the true minimum number of moves from cell `c` to the goal.
 
 ## Testing commands, counts and actual results
 
-The feature branch is synchronized with main and
-contains the completed Member 1 and Member 2 modules.
-
-All tests use the actual shared grid utilities.
-The official environment integration tests also use
-the actual environment loaders and BFS implementation.
+Run on 5 December 2026 on `main` (commit `c8235d3`, which includes
+Member 1's public planner) plus the new `tests/test_planner.py`,
+with Python 3.11 and 3.13.
 
 Commands executed:
 
-    python -m unittest discover -s tests -p "test_trajectory.py" -v
-
-    python -m unittest discover -s tests -p "test_value_map_validation.py" -v
+    python -m unittest discover -s tests -p "test_planner.py" -v
 
     python -m unittest discover -s tests -p "test_*.py" -v
 
-    python -m compileall -q trajectory.py path_validation.py value_map_validation.py tests
+    python -m compileall -q grid.py data_loader.py planner.py queue_structure.py wavefront.py trajectory.py path_validation.py value_map_validation.py visualization.py benchmark.py test_environments.py main.py tests
 
 ### Test results
 
 | Test suite | Passed | Failed |
 |---|---:|---:|
 | Coordinator contracts | 4 | 0 |
-| Member 1 | 23 | 0 |
-| Member 2 | 12 | 0 |
+| Member 1 (grid, data loader) | 23 | 0 |
+| Member 2 (queue, wavefront) | 12 | 0 |
 | Trajectory and path validation | 21 | 0 |
 | Value map validation | 9 | 0 |
-| Total | 69 | 0 |
+| Public planner (end to end) | 18 | 0 |
+| Total | 87 | 0 |
 
-Python compilation passed.
+Python compilation passed. Member 4's test files contain no tests yet.
 
 ### Regression testing
 
@@ -122,12 +118,9 @@ exception.
 
 ### Official environment integration
 
-Both supplied environments were tested by directly
-connecting the environment loader, goal lookup,
-BFS wavefront, trajectory extraction and independent
-validation functions.
-
-These tests do not require planner.py.
+Both supplied environments are tested twice: by connecting the
+internal functions directly (`tests/test_trajectory.py`) and
+through the public `planner` (`tests/test_planner.py`). Both give:
 
 | Property | Small example | Large maze |
 |---|---:|---:|
@@ -140,25 +133,26 @@ These tests do not require planner.py.
 
 The tests also verify:
 
-- Correct internal start and goal coordinates.
-- Python integer trajectory coordinates.
-- Deterministic extraction.
+- Correct start and goal coordinates.
+- Python integer values and coordinates.
+- Deterministic results.
 - Original environment immutability.
-- Value map immutability.
 - Exact small reference value map.
 
-### Pending public planner tests
+### Public planner tests
 
-The committed tests/test_planner.py remains a
-starter scaffold until Member 1 completes planner.py.
+`tests/test_planner.py` uses the real planner and checks every
+successful output with both independent validators:
 
-Earlier experimental planner tests were not committed
-as part of this pull request.
-
-The final public-interface tests will be implemented
-and submitted separately after planner integration.
-They are not included in the passing test counts above.
-
+- Both official environments, including the raw `uint8` maze array.
+- 1-based coordinate conversion on non-square maps and keyword arguments.
+- Every start and goal pair on an open 3x4 grid (Chebyshev distance).
+- Unreachable start, start equals goal, corner crossing and labels above 255.
+- Movement priority: Up and Right before Upper right, Down before
+  Lower right, Left before Lower left.
+- NumPy grid and coordinate integer types, input immutability,
+  independent results and no printed output.
+- `ValueError` for invalid maps and invalid start coordinates.
 
 ## Challenges, debugging and limitations
 
@@ -206,8 +200,8 @@ Trajectory extraction detects corruption along
 the selected route; it is not a replacement for
 complete value map validation.
 
-The final public planner tests remain dependent
-on Member 1's planner.py implementation.
+Visualization and experimental evaluation (Member 4)
+are not covered by these tests.
 
 The final coordinate-validation correction and
 official environment integration tests were
@@ -225,6 +219,9 @@ review, malformed-coordinate validation,
 regression testing and official environment
 integration testing using ChatGPT.
 
+The final public planner tests in `tests/test_planner.py`
+and the related notes were drafted with Claude.
+
 All contributors must review and understand their
 respective contributions and follow the
 instructor's AI disclosure requirements.
@@ -236,4 +233,4 @@ instructor's AI disclosure requirements.
 2. Explain the safe-move argument with the labels along that path.
 3. Corrupt one label and show `validate_value_map` returning `False`.
 4. Run the two Member 3 test files.
-5. After integration, show both official cases with the validators.
+5. Run `tests/test_planner.py` and show both official cases through the public planner.
