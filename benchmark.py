@@ -7,7 +7,12 @@ from planner import planner
 
 
 def benchmark_planner(grid, start_row, start_column):
-    """Run the planner three times and report median execution time."""
+    """Measure planner runtime over three runs and report the median.
+
+    The warm-up and all three measured calls use the same input. Only the
+    planner call is timed; peak_memory_bytes is None because memory is not
+    measured separately, avoiding memory-instrumentation overhead in timing.
+    """
 
     # Warm-up run (not included in measurements).
     planner(grid, start_row, start_column)
