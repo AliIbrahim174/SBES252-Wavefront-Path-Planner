@@ -1,10 +1,11 @@
+"""Member 4 — Focused tests for planner benchmarking and test environments."""
 
-"""Member 4 — Focused tests for planner benchmarking."""
-
+import random
 import unittest
 from unittest.mock import patch
 
 from benchmark import benchmark_planner
+from test_environments import generate_test_environment
 
 
 class TestBenchmarkPlanner(unittest.TestCase):
@@ -116,6 +117,87 @@ class TestBenchmarkPlanner(unittest.TestCase):
 
         for runtime in result["runs_seconds"]:
             self.assertGreaterEqual(runtime, 0.0)
+
+
+class TestGenerateTestEnvironment(unittest.TestCase):
+
+    def test_same_seed_produces_same_environment(self):
+        first = generate_test_environment(8, 9, 0.3, 42)
+        second = generate_test_environment(8, 9, 0.3, 42)
+
+        self.assertEqual(first, second)
+
+    def test_boundary_is_always_blocked(self):
+        grid, start, goal = generate_test_environment(8, 9, 0.3, 42)
+
+        self.assertTrue(all(value == 1 for value in grid[0]))
+        self.assertTrue(all(value == 1 for value in grid[-1]))
+
+        for row in grid:
+            self.assertEqual(row[0], 1)
+            self.assertEqual(row[-1], 1)
+
+    def test_start_and_goal_are_distinct_interior_free_cells(self):
+        grid, start, goal = generate_test_environment(8, 9, 0.5, 42)
+
+        self.assertNotEqual(start, goal)
+
+        for row, col in (start, goal):
+            self.assertGreater(row, 0)
+            self.assertLess(row, len(grid) - 1)
+            self.assertGreater(col, 0)
+            self.assertLess(col, len(grid[0]) - 1)
+            self.assertEqual(grid[row][col], 0)
+
+    def test_zero_obstacle_ratio_creates_no_interior_obstacles(self):
+        grid, _, _ = generate_test_environment(6, 7, 0, 42)
+
+        for row in range(1, len(grid) - 1):
+            for col in range(1, len(grid[0]) - 1):
+                self.assertEqual(grid[row][col], 0)
+
+    def test_full_obstacle_ratio_blocks_all_other_interior_cells(self):
+        grid, start, goal = generate_test_environment(6, 7, 1, 42)
+
+        for row in range(1, len(grid) - 1):
+            for col in range(1, len(grid[0]) - 1):
+                if (row, col) in (start, goal):
+                    self.assertEqual(grid[row][col], 0)
+                else:
+                    self.assertEqual(grid[row][col], 1)
+
+    def test_invalid_dimensions_raise_value_error(self):
+        invalid_dimensions = [
+            (2, 5),
+            (5, 2),
+            (3, 3),
+            (True, 5),
+            (5, 3.5),
+        ]
+
+        for rows, cols in invalid_dimensions:
+            with self.subTest(rows=rows, cols=cols):
+                with self.assertRaises(ValueError):
+                    generate_test_environment(rows, cols, 0.2, 42)
+
+    def test_invalid_obstacle_ratios_raise_value_error(self):
+        invalid_ratios = [
+            -0.1, 1.1, float("nan"), float("inf"), True, None, "abc"
+        ]
+
+        for ratio in invalid_ratios:
+            with self.subTest(ratio=ratio):
+                with self.assertRaises(ValueError):
+                    generate_test_environment(6, 7, ratio, 42)
+
+    def test_generator_does_not_change_global_random_state(self):
+        random.seed(123)
+        state_before = random.getstate()
+
+        generate_test_environment(8, 9, 0.4, 42)
+
+        state_after = random.getstate()
+        self.assertEqual(state_before, state_after)
 
 
 if __name__ == "__main__":
