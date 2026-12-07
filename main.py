@@ -5,6 +5,7 @@ Runs the official small example and large maze, validates planner outputs,
 and saves environment, value-map, and trajectory figures.
 """
 
+import csv
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -15,6 +16,7 @@ from grid import find_goal
 from path_validation import calculate_path_length, validate_trajectory
 from planner import planner
 from value_map_validation import validate_value_map
+from test_environments import generate_test_environment
 from visualization import (
     plot_environment,
     plot_trajectory,
@@ -289,6 +291,153 @@ def run_big_maze():
     )
 
 
+def _benchmark_record(name, grid, result):
+    """Add environment-level context without changing planner timing."""
+    total_cells = len(grid) * len(grid[0])
+    obstacle_cells = sum(
+        1 for row in grid for cell in row if cell == 1
+    )
+    traversable_cells = total_cells - obstacle_cells
+
+    record = {
+        "environment": name,
+        "obstacle_density": obstacle_cells / total_cells,
+        "reachable_fraction": (
+            result["reachable_cells"] / traversable_cells
+            if traversable_cells else 0.0
+        ),
+    }
+    record.update(result)
+    return record
+
+
+def _run_one_benchmark(name, grid, public_start):
+    """Measure planner execution only; setup and reporting stay outside timing."""
+    result = benchmark_planner(
+        grid,
+        public_start[0],
+        public_start[1],
+    )
+    record = _benchmark_record(name, grid, result)
+
+    traversable_cells = record["cells"] - sum(
+        1 for row in grid for cell in row if cell == 1
+    )
+    print(
+        f"{name}: {record['rows']}x{record['cols']}, "
+        f"obstacle density={record['obstacle_density']:.3f}, "
+        f"reachable={record['reachable_cells']}/{traversable_cells}, "
+        f"median runtime={record['runtime_seconds']:.6f}s, "
+        f"path moves={record['path_moves']}"
+    )
+    return record
+
+
+def run_benchmarks(
+    sizes=(20, 50, 100, 200),
+    obstacle_ratio=0.20,
+    seed=42,
+    include_big_maze=True,
+):
+    """Run reproducible synthetic benchmarks and optionally the official maze.
+
+    Default synthetic sizes stop at 200x200 to keep the demonstration
+    practical on typical student hardware. Pass 500 and/or 1000 in sizes
+    for the larger suggested cases. Environment generation, goal marking,
+    file loading, plotting and CSV writing are excluded from planner timings.
+    """
+    _ensure_results_directory()
+    records = []
+
+    for size in sizes:
+        grid, start, goal = generate_test_environment(
+            size, size, obstacle_ratio, seed
+        )
+        # The generator returns the goal separately; the planner contract
+        # requires exactly one goal cell marked with code 2.
+        grid[goal[0]][goal[1]] = 2
+        public_start = (start[0] + 1, start[1] + 1)
+
+        records.append(
+            _run_one_benchmark(
+                f"synthetic_{size}x{size}",
+                grid,
+                public_start,
+            )
+        )
+
+    if include_big_maze:
+        if not MAZE_FILE.is_file():
+            raise FileNotFoundError(
+                f"Large maze file was not found: {MAZE_FILE}"
+            )
+        maze = load_maze(MAZE_FILE)
+        records.append(
+            _run_one_benchmark(
+                "official_242x242_maze",
+                maze,
+                EXPECTED_RESULTS["large"]["start"],
+            )
+        )
+
+    if not records:
+        raise ValueError("At least one benchmark environment is required.")
+
+    # Write only actual measurements returned by benchmark_planner.
+    csv_path = RESULTS_DIR / "benchmark_results.csv"
+    fieldnames = [
+        "environment",
+        "rows",
+        "cols",
+        "cells",
+        "obstacle_density",
+        "reachable_cells",
+        "reachable_fraction",
+        "path_moves",
+        "runtime_seconds",
+        "runs_seconds",
+        "peak_memory_bytes",
+    ]
+    with csv_path.open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
+        writer.writeheader()
+        for record in records:
+            row = dict(record)
+            row["runs_seconds"] = ";".join(
+                f"{value:.9f}" for value in record["runs_seconds"]
+            )
+            writer.writerow({key: row.get(key) for key in fieldnames})
+
+    # Plot measured median runtime against total grid cells.
+    plot_records = sorted(records, key=lambda item: item["cells"])
+    figure, axis = plt.subplots(figsize=(8, 5))
+    axis.plot(
+        [item["cells"] for item in plot_records],
+        [item["runtime_seconds"] for item in plot_records],
+        marker="o",
+        linewidth=2,
+    )
+    axis.set_xlabel("Total grid cells (rows × columns)")
+    axis.set_ylabel("Median planner runtime (seconds)")
+    axis.set_title("Wavefront Planner Runtime vs. Grid Size")
+    axis.grid(True, alpha=0.3)
+    axis.set_xscale("log")
+    if all(item["runtime_seconds"] > 0 for item in plot_records):
+        axis.set_yscale("log")
+    figure.tight_layout()
+    _save_figure(figure, "runtime_comparison.png")
+
+    print(f"Saved benchmark data: {csv_path.relative_to(PROJECT_DIR)}")
+    print(
+        "Benchmark note: default synthetic sizes are 20, 50, 100 and 200; "
+        "500 and 1000 can be added through the sizes argument. "
+        "Runtime is measured separately from setup and reporting. "
+        "Theoretical O(RC) complexity is not inferred from exact measured scaling."
+    )
+    return records
+
+
 if __name__ == "__main__":
     run_small_example()
     run_big_maze()
+    run_benchmarks()
