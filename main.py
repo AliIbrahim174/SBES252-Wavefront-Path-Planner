@@ -5,6 +5,7 @@ Runs the official small example and large maze, validates planner outputs,
 and saves environment, value-map, and trajectory figures.
 """
 
+import argparse
 import csv
 from pathlib import Path
 
@@ -438,6 +439,18 @@ def run_benchmarks(
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Run the official planner demonstrations."
+    )
+    parser.add_argument(
+        "--benchmarks",
+        action="store_true",
+        help="Also run synthetic and official-maze performance benchmarks.",
+    )
+    arguments = parser.parse_args()
+
     run_small_example()
     run_big_maze()
-    run_benchmarks()
+
+    if arguments.benchmarks:
+        run_benchmarks()
