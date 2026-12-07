@@ -119,6 +119,31 @@ class TestBenchmarkPlanner(unittest.TestCase):
             self.assertGreaterEqual(runtime, 0.0)
 
 
+    def test_narrow_corridor_fixture(self):
+        grid = [
+            [1, 1, 1, 1, 1, 1, 1],
+            [1, 2, 0, 0, 0, 0, 1],
+            [1, 1, 1, 1, 1, 1, 1],
+        ]
+
+        result = benchmark_planner(grid, 2, 6)
+
+        self.assertEqual(result["reachable_cells"], 5)
+        self.assertEqual(result["path_moves"], 4)
+
+    def test_corner_crossing_fixture(self):
+        grid = [
+            [2, 1],
+            [1, 0],
+        ]
+
+        result = benchmark_planner(grid, 2, 2)
+
+        self.assertEqual(result["reachable_cells"], 2)
+        self.assertEqual(result["path_moves"], 1)
+
+
+
 class TestGenerateTestEnvironment(unittest.TestCase):
 
     def test_same_seed_produces_same_environment(self):
