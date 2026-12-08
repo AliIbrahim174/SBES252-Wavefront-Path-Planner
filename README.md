@@ -162,7 +162,7 @@ The automated CI workflow tests Python 3.11 and 3.13.
 
 ### Clone the repository
 
-Repository access is required because this is a private academic project.
+Clone the public repository to explore, execute and evaluate the project locally.
 
 ```bash
 git clone https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner.git
@@ -535,7 +535,7 @@ The GitHub Actions workflow verifies:
 The full suite and both demonstrations passed on both Python
 versions in the verified polishing-branch CI execution.
 
-[View verified CI results](https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner/actions/runs/48102872579)
+[View verified CI results](https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner/actions/runs/48105992354)
 
 ## Generated Outputs
 
@@ -591,7 +591,7 @@ at Cairo University, Faculty of Engineering.
 The final technical report and demonstration video accompany
 the academic submission.
 
-The repository is maintained privately for coursework.
+This repository is publicly available as an academic portfolio project, documenting the implementation, correctness verification and experimental evaluation of the Wavefront Path Planning algorithm.
 
 ---
 
