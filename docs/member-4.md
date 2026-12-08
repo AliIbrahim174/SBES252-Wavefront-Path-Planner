@@ -409,13 +409,17 @@ All six suggested synthetic sizes were included.
 
 ### Benchmark execution environment
 
-- CPU: [Insert actual CPU model]
-- RAM: [Insert actual installed RAM]
-- Operating system: [Insert actual OS version]
-- Python version: [Insert actual version]
-- NumPy version: [Insert actual version]
-- SciPy version: [Insert actual version]
-- Matplotlib version: [Insert actual version]
+- CPU: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30 GHz.
+- System-reported physical memory: 23.77 GiB.
+- Operating system: Windows 11, build 26300 (Windows-11-10.0.26300-SP0).
+- Python version: 3.13.3.
+- NumPy version: 2.3.2.
+- SciPy version: 1.18.1.
+- Matplotlib version: 3.11.1.
+
+The execution environment specifications were obtained using Python version commands, platform information and Windows CIM system queries.
+
+The recorded benchmark durations describe performance on this execution environment and should not be interpreted as hardware-independent execution times.
 
 ## 8. Actual experimental results
 
