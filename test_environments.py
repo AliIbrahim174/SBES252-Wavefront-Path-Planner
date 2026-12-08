@@ -16,9 +16,11 @@ def generate_test_environment(rows, cols, obstacle_ratio, seed):
         seed: Seed for the local random number generator.
 
     Returns:
-        (grid, start, goal), where grid is a nested list and start
-        and goal are distinct internal (row, column) coordinates.
-
+        (grid, start, goal), where grid is a nested list
+        containing exactly one goal marked with 2.
+        Start and goal are distinct internal (row, column)
+        coordinates, and the start cell remains free.
+        
     The outer boundary is always blocked. Start and goal are selected
     before obstacle placement and remain traversable. Disconnected
     environments are allowed.
@@ -93,5 +95,9 @@ def generate_test_environment(rows, cols, obstacle_ratio, seed):
 
         if rng.random() < ratio:
             grid[row][col] = 1
+
+        # Mark the unique goal using the shared grid contract.
+    # The start remains a free cell with value 0.
+    grid[goal[0]][goal[1]] = 2
 
     return grid, start, goal

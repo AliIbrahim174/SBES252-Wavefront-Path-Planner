@@ -6,7 +6,10 @@ from unittest.mock import patch
 
 from benchmark import benchmark_planner
 from test_environments import generate_test_environment
-
+from grid import find_goal, validate_map
+from planner import planner
+from value_map_validation import validate_value_map
+from path_validation import validate_trajectory
 
 class TestBenchmarkPlanner(unittest.TestCase):
 
@@ -191,8 +194,11 @@ class TestGenerateTestEnvironment(unittest.TestCase):
             self.assertEqual(row[0], 1)
             self.assertEqual(row[-1], 1)
 
-    def test_start_and_goal_are_distinct_interior_free_cells(self):
-        grid, start, goal = generate_test_environment(8, 9, 0.5, 42)
+    
+    def test_start_and_goal_are_distinct_interior_cells(self):
+        grid, start, goal = generate_test_environment(
+            8, 9, 0.5, 42
+        )
 
         self.assertNotEqual(start, goal)
 
@@ -201,24 +207,57 @@ class TestGenerateTestEnvironment(unittest.TestCase):
             self.assertLess(row, len(grid) - 1)
             self.assertGreater(col, 0)
             self.assertLess(col, len(grid[0]) - 1)
-            self.assertEqual(grid[row][col], 0)
+
+        # Start is free and goal is explicitly marked.
+        self.assertEqual(grid[start[0]][start[1]], 0)
+        self.assertEqual(grid[goal[0]][goal[1]], 2)
+
+        # Exactly one goal must exist.
+        self.assertEqual(
+            sum(row.count(2) for row in grid),
+            1,
+        )
+
+        self.assertIsNone(validate_map(grid))
+        self.assertEqual(find_goal(grid), goal)
+
+
 
     def test_zero_obstacle_ratio_creates_no_interior_obstacles(self):
-        grid, _, _ = generate_test_environment(6, 7, 0, 42)
+        grid, start, goal = generate_test_environment(
+            6, 7, 0, 42
+        )
 
         for row in range(1, len(grid) - 1):
             for col in range(1, len(grid[0]) - 1):
-                self.assertEqual(grid[row][col], 0)
+                expected = 2 if (row, col) == goal else 0
 
+                self.assertEqual(
+                    grid[row][col],
+                    expected,
+                )
+
+
+    
     def test_full_obstacle_ratio_blocks_all_other_interior_cells(self):
-        grid, start, goal = generate_test_environment(6, 7, 1, 42)
+        grid, start, goal = generate_test_environment(
+            6, 7, 1, 42
+        )
 
         for row in range(1, len(grid) - 1):
             for col in range(1, len(grid[0]) - 1):
-                if (row, col) in (start, goal):
-                    self.assertEqual(grid[row][col], 0)
+                if (row, col) == start:
+                    expected = 0
+                elif (row, col) == goal:
+                    expected = 2
                 else:
-                    self.assertEqual(grid[row][col], 1)
+                    expected = 1
+
+                self.assertEqual(
+                    grid[row][col],
+                    expected,
+                )
+
 
     def test_invalid_dimensions_raise_value_error(self):
         invalid_dimensions = [
@@ -252,6 +291,68 @@ class TestGenerateTestEnvironment(unittest.TestCase):
 
         state_after = random.getstate()
         self.assertEqual(state_before, state_after)
+    
+    def test_generated_environment_is_valid_planner_input(self):
+        for ratio in (0.0, 0.2, 0.5, 1.0):
+            with self.subTest(obstacle_ratio=ratio):
+                grid, start, goal = generate_test_environment(
+                    8, 9, ratio, 42
+                )
+
+                original = [row[:] for row in grid]
+
+                # No additional goal marking is required.
+                value_map, public_path = planner(
+                    grid,
+                    start[0] + 1,
+                    start[1] + 1,
+                )
+
+                internal_path = [
+                    (row - 1, col - 1)
+                    for row, col in public_path
+                ]
+
+                self.assertTrue(
+                    validate_value_map(grid, value_map)
+                )
+
+                self.assertTrue(
+                    validate_trajectory(
+                        grid,
+                        value_map,
+                        internal_path,
+                        start,
+                        goal,
+                    )
+                )
+
+                self.assertEqual(grid, original)
+
+    def test_minimum_valid_rectangular_environments(self):
+        for rows, cols in ((3, 4), (4, 3)):
+            with self.subTest(rows=rows, cols=cols):
+                grid, start, goal = generate_test_environment(
+                    rows, cols, 1.0, 42
+                )
+
+                self.assertEqual(len(grid), rows)
+                self.assertTrue(
+                    all(len(row) == cols for row in grid)
+                )
+
+                self.assertIsNone(validate_map(grid))
+                self.assertEqual(find_goal(grid), goal)
+
+                result = benchmark_planner(
+                    grid,
+                    start[0] + 1,
+                    start[1] + 1,
+                )
+
+                self.assertEqual(result["reachable_cells"], 2)
+                self.assertEqual(result["path_moves"], 1)
+
 
 
 if __name__ == "__main__":

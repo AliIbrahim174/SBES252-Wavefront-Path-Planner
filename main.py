@@ -351,12 +351,12 @@ def run_benchmarks(
     records = []
 
     for size in sizes:
+                # Generate a complete planner-compatible environment.
         grid, start, goal = generate_test_environment(
             size, size, obstacle_ratio, seed
         )
-        # The generator returns the goal separately; the planner contract
-        # requires exactly one goal cell marked with code 2.
-        grid[goal[0]][goal[1]] = 2
+
+        # Convert the internal start to public coordinates.
         public_start = (start[0] + 1, start[1] + 1)
 
         records.append(
