@@ -4,8 +4,15 @@
 **Team:** Four members (M1–M4; replace role labels with names in coordination, not in interfaces)  
 **Deadline:** Tuesday, 8 December 2026, 11:59 PM · **Grade:** 10 marks  
 **Repository:** `AliIbrahim174/SBES252-Wavefront-Path-Planner` (planned private repository)  
-**Status:** Approved division; starter contracts only, not a completed solution.  
+**Status:** All four members' implementations integrated; 127 automated tests passed; clean-clone acceptance testing completed.  
 **Coordinator/reviewer:** `@AliIbrahim174` · **Version:** 1.0
+> Final release note (8 December 2026): This guide preserves the
+> original implementation plan and engineering contracts.
+> Statements concerning starter stubs, pending implementations,
+> initial repository setup and planned milestones describe the
+> original development stage. The completed implementation,
+> actual results and reproduction instructions are documented
+> in README.md and the four member contribution documents.
 
 ## 1. Purpose and source hierarchy
 
