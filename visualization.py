@@ -9,6 +9,17 @@ import numpy as np
 from matplotlib.colors import BoundaryNorm, ListedColormap
 
 
+def _figure_size(rows, cols):
+    """Return readable, bounded figure dimensions in inches.
+
+    Small maps receive sufficient space for cell annotations.
+    Large maps are capped to avoid excessive rendering memory.
+    """
+    width = min(12.0, max(6.0, cols * 0.35))
+    height = min(12.0, max(5.0, rows * 0.35))
+
+    return width, height
+
 def _prepare_grid_axes(ax, rows, cols, title):
     """Configure axes for an image whose coordinates are (row, column)."""
     ax.set_title(title)
@@ -42,6 +53,7 @@ def _draw_environment(ax, grid):
         cmap=cmap,
         norm=norm,
         interpolation="nearest",
+        origin="upper",
     )
 
     rows, cols = grid.shape
@@ -59,8 +71,9 @@ def plot_environment(grid, start, goal):
     if grid.ndim != 2 or grid.size == 0:
         raise ValueError("grid must be a nonempty 2D array")
 
-    fig, ax = plt.subplots(figsize=(max(6, grid.shape[1] * 0.35),
-                                    max(5, grid.shape[0] * 0.35)))
+    fig, ax = plt.subplots(
+        figsize=_figure_size(*grid.shape)
+    )
 
     _draw_environment(ax, grid)
 
@@ -114,7 +127,7 @@ def plot_value_map(value_map):
 
     rows, cols = values.shape
     fig, ax = plt.subplots(
-        figsize=(max(6, cols * 0.35), max(5, rows * 0.35))
+        figsize=_figure_size(rows, cols)
     )
 
     image = ax.imshow(
@@ -122,6 +135,7 @@ def plot_value_map(value_map):
         cmap=cmap,
         norm=norm,
         interpolation="nearest",
+        origin="upper",
     )
 
     _prepare_grid_axes(ax, rows, cols, "Wavefront Value Map")
@@ -134,7 +148,18 @@ def plot_value_map(value_map):
                 if value == 1:
                     continue
 
-                text_color = "white" if value >= 3 and value > max_value * 0.55 else "black"
+                # Choose text color using the actual background.
+                red, green, blue, _ = cmap(norm(value))
+
+                brightness = (
+                    0.299 * red
+                    + 0.587 * green
+                    + 0.114 * blue
+                )
+
+                text_color = (
+                    "black" if brightness > 0.5 else "white"
+                )
                 ax.text(
                     col, row, str(value),
                     ha="center", va="center",
@@ -158,8 +183,7 @@ def plot_trajectory(grid, trajectory):
         raise ValueError("grid must be a nonempty 2D array")
 
     fig, ax = plt.subplots(
-        figsize=(max(6, grid.shape[1] * 0.35),
-                 max(5, grid.shape[0] * 0.35))
+        figsize=_figure_size(*grid.shape)
     )
 
     _draw_environment(ax, grid)

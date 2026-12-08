@@ -200,6 +200,106 @@ class TestVisualization(unittest.TestCase):
         with self.assertRaises(ValueError):
             plot_trajectory(self.grid, [(1, 1, 2)])
 
+    def test_large_figures_have_bounded_dimensions(self):
+        grid = np.zeros((242, 242), dtype=int)
+        grid[0, 0] = 2
+
+        values = np.full((242, 242), 3, dtype=int)
+        values[0, 0] = 2
+
+        figures = [
+            plot_environment(
+                grid, (1, 1), (0, 0)
+            ),
+            plot_value_map(values),
+            plot_trajectory(
+                grid, [(1, 1), (0, 0)]
+            ),
+        ]
+
+        for figure in figures:
+            with self.subTest(
+                title=figure.axes[0].get_title()
+            ):
+                width, height = figure.get_size_inches()
+
+                self.assertLessEqual(width, 12.0)
+                self.assertLessEqual(height, 12.0)
+
+                self.assertEqual(
+                    figure.axes[0].get_aspect(),
+                    1.0,
+                )
+
+                self.assertEqual(
+                    figure.axes[0].images[0].origin,
+                    "upper",
+                )
+
+    def test_small_figures_preserve_readable_dimensions(self):
+        figure = plot_environment(
+            self.grid,
+            self.start,
+            self.goal,
+        )
+
+        width, height = figure.get_size_inches()
+
+        self.assertGreaterEqual(width, 6.0)
+        self.assertGreaterEqual(height, 5.0)
+
+    def test_singleton_trajectory_reports_zero_moves(self):
+        figure = plot_trajectory(
+            [[2]],
+            [(0, 0)],
+        )
+
+        ax = figure.axes[0]
+
+        self.assertIn("0 moves", ax.get_title())
+
+        np.testing.assert_array_equal(
+            ax.lines[0].get_xdata(),
+            [0],
+        )
+
+        np.testing.assert_array_equal(
+            ax.lines[0].get_ydata(),
+            [0],
+        )
+
+    def test_plotting_does_not_modify_inputs(self):
+        original_grid = [
+            row[:] for row in self.grid
+        ]
+
+        original_values = [
+            row[:] for row in self.value_map
+        ]
+
+        original_path = self.path[:]
+
+        plot_environment(
+            self.grid,
+            self.start,
+            self.goal,
+        )
+
+        plot_value_map(self.value_map)
+        plot_trajectory(self.grid, self.path)
+
+        self.assertEqual(
+            self.grid, original_grid
+        )
+
+        self.assertEqual(
+            self.value_map, original_values
+        )
+
+        self.assertEqual(
+            self.path, original_path
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
