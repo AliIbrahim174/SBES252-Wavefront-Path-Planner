@@ -1,5 +1,16 @@
 # GitHub setup — coordinator only
 
+> [!IMPORTANT]
+> Historical development document.
+>
+> This file describes the original repository initialization
+> procedure. The repository has already been initialized and
+> all project components have been integrated.
+>
+> For installation and execution of the completed project,
+> follow the [Quick Start instructions](../README.md#quick-start).
+
+
 The connected account is `AliIbrahim174`. The GitHub connector can write files/branches/PRs in existing accessible repositories but cannot create repositories or configure branch protection. The downloadable package is prepared locally; no remote repository, protection, invites or PRs have been created. This guide is the fallback.
 
 ## Fastest setup (GitHub CLI)
