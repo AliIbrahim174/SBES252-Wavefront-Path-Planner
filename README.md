@@ -564,14 +564,24 @@ The individual contribution documents record implementation
 responsibilities, design decisions, testing, debugging and
 AI-assistance disclosures.
 
+
 ## Documentation
+
+For detailed technical explanations, contribution records and
+development references, visit the
+[Project Documentation Index](docs/README.md).
 
 | Document | Description |
 |---|---|
+| [Documentation index](docs/README.md) | Central navigation for all project documentation |
 | [Official assignment](docs/SBES%20252%20-%20Project%201.pdf) | Original coursework requirements |
-| [Project implementation guide](docs/PROJECT_GUIDE.md) | Engineering contracts and project development plan |
+| [Project implementation guide](docs/PROJECT_GUIDE.md) | Engineering contracts and development plan |
 | [Data documentation](data/README.md) | Official input files and reference fixtures |
 | [Contributor instructions](AGENTS.md) | Development workflow and ownership guidelines |
+
+The individual contribution records are available in the
+[Contributors](#contributors) section.
+
 
 ## Academic Context
 
