@@ -79,10 +79,15 @@ class TestBenchmarkPlanner(unittest.TestCase):
 
         self.assertEqual(self.grid, original)
 
+    
     def test_timing_uses_median_of_three_measured_runs(self):
-        # Simulate controlled clock readings:
-        # warm-up is excluded; measured durations are 0.3, 0.1, 0.2.
-        clock_values = [10.0, 10.3, 20.0, 20.1, 30.0, 30.2]
+        # Simulate controlled clock readings.
+        # Warm-up is excluded from the measured durations.
+        clock_values = [
+            10.0, 10.3,
+            20.0, 20.1,
+            30.0, 30.2,
+        ]
 
         with patch(
             "benchmark.time.perf_counter",
@@ -90,8 +95,32 @@ class TestBenchmarkPlanner(unittest.TestCase):
         ):
             result = benchmark_planner(self.grid, 4, 2)
 
-        self.assertEqual(result["runs_seconds"], [0.3, 0.1, 0.2])
-        self.assertAlmostEqual(result["runtime_seconds"], 0.2)
+        expected_runs = [0.3, 0.1, 0.2]
+
+        # Verify that exactly three measured runs are returned.
+        self.assertEqual(
+            len(result["runs_seconds"]),
+            len(expected_runs),
+        )
+
+        # Compare floating-point values with numerical tolerance.
+        for actual, expected in zip(
+            result["runs_seconds"],
+            expected_runs,
+        ):
+            self.assertAlmostEqual(
+                actual,
+                expected,
+                places=7,
+            )
+
+        # The median of the three measurements must be 0.2.
+        self.assertAlmostEqual(
+            result["runtime_seconds"],
+            0.2,
+            places=7,
+        )
+
 
     def test_result_has_exact_required_keys(self):
         result = benchmark_planner(self.grid, 4, 2)
