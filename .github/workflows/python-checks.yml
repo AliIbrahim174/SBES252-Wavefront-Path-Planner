@@ -1,22 +1,49 @@
+
 name: Python checks
+
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   python-checks:
+    name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.13']
+
     env:
       MPLBACKEND: Agg
+      PYTHONUTF8: '1'
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - run: python -m pip install -r requirements.txt
-      - run: python -m compileall -q grid.py data_loader.py planner.py queue_structure.py wavefront.py trajectory.py path_validation.py value_map_validation.py visualization.py benchmark.py test_environments.py main.py tests
-      - name: Run discovered tests (starter checks contracts only)
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: python -m compileall -q grid.py data_loader.py planner.py queue_structure.py wavefront.py trajectory.py path_validation.py value_map_validation.py visualization.py benchmark.py test_environments.py main.py tests
+
+      - name: Run unit and integration tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+      - name: Run official environment demonstrations
+        run: python main.py
