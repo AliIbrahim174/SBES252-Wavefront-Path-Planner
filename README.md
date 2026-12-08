@@ -1,42 +1,216 @@
-# SBES252 — Wavefront Path Planner
 
-**Cairo University — Faculty of Engineering**
+<h1 align="center">Wavefront Path Planner</h1>
 
-Algorithms in Medicine | Project 01 | December 2026
+<p align="center">
+  Optimal grid-based path planning using breadth-first search
+  and greedy trajectory extraction.
+</p>
 
-## Project overview
+<p align="center">
+  <strong>Cairo University — Faculty of Engineering</strong>
+  <br>
+  SBES252 · Algorithms in Medicine · Project 01 · December 2026
+</p>
 
-A complete Python implementation of the Wavefront Path Planning algorithm for two-dimensional environments containing obstacles.
+<p align="center">
+  <a href="https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner/actions/workflows/python-checks.yml">
+    <img src="https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner/actions/workflows/python-checks.yml/badge.svg?branch=main" alt="Python checks">
+  </a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Tests-127%20passed-2EA44F" alt="127 tests passed">
+  <img src="https://img.shields.io/badge/Complexity-O(RC)-555555" alt="Complexity">
+</p>
 
-The planner uses eight-direction connectivity, a from-scratch FIFO queue, Breadth-First Search (BFS), and greedy trajectory extraction to generate a complete shortest-distance value map and an optimal trajectory from a specified starting position to the goal.
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#public-interface">Usage</a> ·
+  <a href="#official-results">Results</a> ·
+  <a href="#benchmarking">Benchmarks</a> ·
+  <a href="#testing">Testing</a> ·
+  <a href="#contributors">Contributors</a>
+</p>
 
-## Project status
+---
 
-All four members' implementations have been integrated into the main branch.
+## Overview
 
-- All 127 automated tests passed.
-- Both official environments were successfully verified.
-- Independent value-map and trajectory validation passed.
-- Synthetic benchmarks include environments containing up to one million cells.
-- All required visualization and experimental outputs are included.
-- Clean-clone acceptance testing was completed successfully.
+Wavefront Path Planner is a Python implementation of optimal path
+planning in finite two-dimensional grid environments containing
+obstacles.
+
+The planner constructs a complete shortest-distance value map using
+goal-rooted Breadth-First Search (BFS), then extracts an optimal
+trajectory through deterministic greedy descent.
+
+The core algorithms and FIFO queue are implemented from scratch,
+without external pathfinding implementations.
+
+| 19 moves | 2,233 moves | 1,000,000 cells | 127 tests |
+|:---:|:---:|:---:|:---:|
+| Small optimal path | Large maze optimal path | Largest benchmark | Automated verification |
+
+### Result preview
+
+<table>
+  <tr>
+    <th>Official small environment</th>
+    <th>Official large maze</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="results/small_trajectory.png" alt="Small environment optimal trajectory" width="100%">
+    </td>
+    <td width="50%">
+      <img src="results/big_maze_trajectory.png" alt="Large maze optimal trajectory" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center">14 × 20 grid · 19 moves</td>
+    <td align="center">242 × 242 grid · 2,233 moves</td>
+  </tr>
+</table>
 
 ## Features
 
 - Implicit grid graph representation.
-- Eight-direction, unit-cost movement.
-- Input and coordinate validation.
-- From-scratch, fixed-capacity FIFO queue.
+- Eight-direction connectivity with unit-cost movements.
+- Strict map and starting-coordinate validation.
+- From-scratch fixed-capacity FIFO queue.
 - Complete goal-rooted BFS wavefront propagation.
 - Deterministic optimal trajectory extraction.
-- Independent correctness validators.
-- Original input preservation.
+- Independent distance-map and trajectory verification.
+- Original environment preservation.
 - Protection against fixed-width integer overflow.
 - Reproducible synthetic environment generation.
-- Environment, value-map and trajectory visualization.
+- Non-blocking Matplotlib visualization.
 - Median runtime benchmarking and CSV export.
 
-## Public interface
+## Architecture
+
+The public planner separates environment representation, wavefront
+propagation and trajectory extraction into independent modules.
+
+```mermaid
+flowchart TD
+    A["Environment and public start coordinates"]
+    B["planner.py"]
+    C["grid.py: validation and goal lookup"]
+    D["Convert start to zero-based coordinates"]
+    E["wavefront.py: BFS propagation"]
+    F["queue_structure.py: FIFO queue"]
+    G["Complete value map"]
+    H["trajectory.py: greedy extraction"]
+    I["Convert trajectory to one-based coordinates"]
+    J["Return value_map and trajectory"]
+    K["Independent validators"]
+    L["visualization.py"]
+    M["Generated result figures"]
+
+    A --> B
+    B --> C
+    C --> D
+    D --> E
+    E <--> F
+    E --> G
+    G --> H
+    H --> I
+    I --> J
+    G --> J
+    J --> K
+    K --> L
+    L --> M
+```
+
+Independent validation and visualization are performed by the
+demonstration workflow outside the public planner.
+
+### Algorithm
+
+1. Validate the environment and starting coordinates.
+2. Locate the unique goal.
+3. Initialize the wavefront with the goal label of 2.
+4. Propagate shortest-distance labels using a FIFO queue.
+5. Continue until the entire reachable region has been processed.
+6. Extract a trajectory by selecting neighboring cells whose labels
+   decrease by exactly one.
+7. Return the complete value map and optimal trajectory.
+
+For a reachable cell `c`, its wavefront label satisfies:
+
+```text
+value(c) = shortest_distance(c, goal) + 2
+```
+
+Consequently:
+
+```text
+optimal_path_moves = start_value - 2
+```
+
+## Quick Start
+
+### Requirements
+
+- Python 3.11 or later
+- NumPy
+- SciPy
+- Matplotlib
+
+The automated CI workflow tests Python 3.11 and 3.13.
+
+### Clone the repository
+
+Repository access is required because this is a private academic project.
+
+```bash
+git clone https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner.git
+cd SBES252-Wavefront-Path-Planner
+```
+
+### Create a virtual environment
+
+```bash
+python -m venv .venv
+```
+
+Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Linux or macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+### Install dependencies
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### Run the official demonstrations
+
+```bash
+python main.py
+```
+
+This executes the small example and the large maze, validates the
+computed outputs, checks the reference results and saves the generated
+figures.
+
+For headless execution on Windows PowerShell:
+
+```powershell
+$env:MPLBACKEND = "Agg"
+python main.py
+```
+
+## Public Interface
 
 ```python
 from planner import planner
@@ -48,23 +222,49 @@ value_map, trajectory = planner(
 )
 ```
 
-The input environment must be a nonempty rectangular matrix containing integer cell codes:
+### Input specification
 
-| Value | Meaning |
-|---|---|
-| 0 | Free cell |
-| 1 | Obstacle |
-| 2 | Unique goal |
+The environment must be a nonempty rectangular matrix containing
+integer cell codes.
 
-The public interface uses one-based starting and trajectory coordinates. Internal algorithms use zero-based coordinates.
+| Cell value | Meaning |
+|:---:|---|
+| `0` | Free cell |
+| `1` | Obstacle |
+| `2` | Unique goal |
 
-The returned value map preserves obstacles and the goal, assigns zero to unreachable free cells, and labels each reachable cell with its shortest distance to the goal plus two.
+Public starting coordinates are **one-based**.
 
-All movements, including diagonal movements, have unit cost. Diagonal corner crossing is allowed under the agreed movement model.
+The internal algorithms use **zero-based** coordinates.
 
-An unreachable start returns an empty trajectory. A start equal to the goal returns a single coordinate representing zero moves.
+All eight movement directions have equal unit cost, including diagonal
+movements. Diagonal corner crossing is permitted.
 
-### Usage example
+Invalid input maps or starting coordinates raise `ValueError`.
+
+### Output specification
+
+The planner returns two values:
+
+- `value_map`: an independent nested list of Python integers
+  containing the complete wavefront labels.
+- `trajectory`: a list of one-based coordinate pairs representing
+  an optimal path, including its start and goal.
+
+| Output label | Meaning |
+|:---:|---|
+| `0` | Unreachable free cell |
+| `1` | Obstacle |
+| `2` | Goal |
+| `v >= 3` | Reachable cell, `v - 2` moves from the goal |
+
+An unreachable start returns an empty trajectory. A start equal to
+the goal returns a single coordinate representing zero moves.
+
+The public planner does not modify the original environment, print,
+plot or read files.
+
+### Example
 
 ```python
 from planner import planner
@@ -88,10 +288,17 @@ Expected output:
 [[3, 1], [2, 1], [1, 2], [1, 3]]
 ```
 
-## Repository structure
+## Repository Structure
 
 ```text
 SBES252-Wavefront-Path-Planner/
+├── .github/
+│   └── workflows/
+│       └── python-checks.yml
+├── data/
+├── docs/
+├── results/
+├── tests/
 ├── grid.py
 ├── data_loader.py
 ├── planner.py
@@ -105,80 +312,35 @@ SBES252-Wavefront-Path-Planner/
 ├── benchmark.py
 ├── main.py
 ├── requirements.txt
-├── data/
-├── tests/
-├── results/
-└── docs/
+├── AGENTS.md
+└── README.md
 ```
 
-## Team contributions
+### Module responsibilities
 
-| Member | Responsibilities | Contribution notes |
-|---|---|---|
-| Member 1 | Grid representation, validation, loaders and public planner integration | [Documentation](docs/member-1.md) |
-| Member 2 | FIFO queue and BFS wavefront propagation | [Documentation](docs/member-2.md) |
-| Member 3 | Trajectory extraction, independent validators and integration tests | [Documentation](docs/member-3.md) |
-| Member 4 | Visualization, synthetic environments, benchmarking and demonstrations | [Documentation](docs/member-4.md) |
+| Module | Responsibility |
+|---|---|
+| `grid.py` | Grid validation, neighbors and coordinate utilities |
+| `data_loader.py` | Text and MATLAB environment loading |
+| `planner.py` | Public API and algorithm integration |
+| `queue_structure.py` | From-scratch FIFO queue |
+| `wavefront.py` | Complete BFS distance propagation |
+| `trajectory.py` | Deterministic greedy trajectory extraction |
+| `path_validation.py` | Independent path verification |
+| `value_map_validation.py` | Independent distance-label verification |
+| `visualization.py` | Environment and trajectory figures |
+| `test_environments.py` | Seeded synthetic environment generation |
+| `benchmark.py` | Planner execution-time measurements |
+| `main.py` | Integrated demonstrations and benchmark experiments |
 
-Project coordinator: [@AliIbrahim174](https://github.com/AliIbrahim174).
+## Official Results
 
-Contribution documentation records the implementation, design decisions, testing, debugging and AI assistance.
-
-## Installation
-
-Python 3.11 or later is required.
-
-Create a virtual environment:
-
-```bash
-python -m venv .venv
-```
-
-Activate it on Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-Alternatively, on Linux or macOS:
-
-```bash
-source .venv/bin/activate
-```
-
-Install the supporting dependencies:
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-NumPy supports numeric input handling and visualization. SciPy is used for MATLAB file loading, and Matplotlib is used for visualization.
-
-The FIFO queue, BFS algorithm and trajectory extraction are implemented from scratch without external pathfinding algorithms.
-
-## Run the project
-
-Execute both official environments:
-
-```bash
-python main.py
-```
-
-The demonstration loads the environments, executes the planner, validates the results, checks reference expectations and saves the figures.
-
-For headless execution on Windows PowerShell:
-
-```powershell
-$env:MPLBACKEND = "Agg"
-python main.py
-```
-
-## Official environment results
+Both instructor-supplied environments were successfully evaluated.
 
 | Metric | Small environment | Large maze |
 |---|---:|---:|
-| Dimensions | 14 x 20 | 242 x 242 |
-| Total cells | 280 | 58564 |
+| Dimensions | 14 × 20 | 242 × 242 |
+| Total cells | 280 | 58,564 |
 | Public start | (13, 2) | (45, 4) |
 | Public goal | (3, 18) | (5, 150) |
 | Start value | 21 | 2235 |
@@ -189,76 +351,159 @@ python main.py
 | Value-map validation | Passed | Passed |
 | Trajectory validation | Passed | Passed |
 
-### Small environment trajectory
+### Wavefront value maps
 
-![Small environment trajectory](results/small_trajectory.png)
+<table>
+  <tr>
+    <th>Small environment</th>
+    <th>Large maze</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="results/small_value_map.png" alt="Small environment wavefront value map" width="100%">
+    </td>
+    <td width="50%">
+      <img src="results/big_maze_value_map.png" alt="Large maze wavefront value map" width="100%">
+    </td>
+  </tr>
+</table>
 
-### Large maze trajectory
+The small environment matches the supplied reference value map
+exactly. Both environments pass independent correctness validation.
 
-![Large maze trajectory](results/big_maze_trajectory.png)
+## Correctness
 
-## Algorithm complexity
+The FIFO BFS processes cells in nondecreasing order of distance
+from the goal.
 
-Let R be the number of rows, C the number of columns, and N = R*C.
+Each newly discovered cell is marked before being enqueued,
+ensuring that every reachable cell enters the queue at most once.
 
-Each traversable cell has at most eight neighboring cells.
+Trajectory extraction follows neighbors whose wavefront labels
+decrease by exactly one. Since each valid movement has unit cost,
+this produces a shortest path.
 
-BFS processes each reachable cell once, with constant-time FIFO queue operations.
+The independent value-map validator checks the following invariants:
 
-| Operation | Time complexity | Space complexity |
+- Every reached non-goal cell has a neighbor labeled one less.
+- Adjacent reached cells differ in value by at most one.
+- A reached cell cannot be adjacent to an unreachable free cell.
+- The original obstacles, goal, dimensions and valid cell types
+  are preserved.
+
+Together, these conditions verify the shortest-distance labels
+without executing a second BFS.
+
+## Complexity Analysis
+
+Let:
+
+- `R` be the number of rows.
+- `C` be the number of columns.
+- `N = R × C` be the total number of cells.
+- `L` be the number of moves in the optimal trajectory.
+
+Every traversable cell has at most eight neighbors.
+
+| Operation | Time | Space |
 |---|---|---|
-| Grid validation and copying | O(N) | O(N) |
-| FIFO queue operations | O(1) per operation | O(N) allocated |
-| Wavefront propagation | O(N) | O(N) |
+| Neighbor enumeration | O(1) | O(1) |
+| Map validation | O(N) | O(1) auxiliary |
+| Independent map copying | O(N) | O(N) |
+| FIFO enqueue or dequeue | O(1) | O(N) allocated queue |
+| Complete wavefront generation | O(N) | O(N) |
 | Trajectory extraction | O(L+1) | O(L+1) returned path |
-| Independent value-map validation | O(N) | O(1) auxiliary |
-| Complete planner | O(N) | O(N) |
+| Trajectory validation | O(L+1) | O(1) auxiliary |
+| Value-map validation | O(N) | O(1) auxiliary |
+| **Complete planner** | **O(N)** | **O(N)** |
 
-L represents the number of moves in the optimal trajectory.
+Therefore, the complete planner has theoretical time and space
+complexity of **O(RC)**.
 
-The overall theoretical time and space complexity of the public planner are O(RC).
+## Benchmarking
 
-## Experimental evaluation
+### Methodology
 
-The benchmark methodology uses one unmeasured warm-up execution followed by three measured planner executions. The reported runtime is the median of the three measurements.
+Each benchmark uses:
 
-Environment generation, file loading, independent validation, plotting and reporting are excluded from the timed intervals.
+1. One unmeasured warm-up execution.
+2. Three measured planner executions.
+3. The median of the measured runtimes.
 
-### Recorded benchmark results
+Timing includes the public planner's input validation,
+wavefront generation and trajectory extraction.
 
-| Environment | Total cells | Median runtime (seconds) |
-|---|---:|---:|
-| Synthetic 20 x 20 | 400 | 0.001025 |
-| Synthetic 50 x 50 | 2500 | 0.006977 |
-| Synthetic 100 x 100 | 10000 | 0.027817 |
-| Synthetic 200 x 200 | 40000 | 0.115348 |
-| Official 242 x 242 maze | 58564 | 0.167421 |
-| Synthetic 500 x 500 | 250000 | 0.771249 |
-| Synthetic 1000 x 1000 | 1000000 | 5.299617 |
+Environment generation, file loading, independent validation,
+visualization and reporting are excluded from the timed intervals.
 
-![Runtime comparison](results/runtime_comparison.png)
+### Recorded experimental results
 
-The measurements demonstrate empirical scaling behavior. They do not establish exact linear runtime growth.
+| Environment | Total cells | Obstacle density | Optimal moves | Median time (s) |
+|---|---:|---:|---:|---:|
+| Synthetic 20 × 20 | 400 | 38.00% | 9 | 0.001025 |
+| Synthetic 50 × 50 | 2,500 | 25.56% | 18 | 0.006977 |
+| Synthetic 100 × 100 | 10,000 | 23.12% | 43 | 0.027817 |
+| Synthetic 200 × 200 | 40,000 | 21.60% | 113 | 0.115348 |
+| Official 242 × 242 maze | 58,564 | 26.26% | 2233 | 0.167421 |
+| Synthetic 500 × 500 | 250,000 | 20.72% | 278 | 0.771249 |
+| Synthetic 1000 × 1000 | 1,000,000 | 20.28% | 555 | 5.299617 |
 
-Peak memory was not measured.
+<p align="center">
+  <img src="results/runtime_comparison.png" alt="Measured planner runtime versus grid size" width="85%">
+</p>
 
-### Reproduce the complete benchmark
+The experiments illustrate empirical scaling behavior across
+different environment sizes. They do not establish exact linear
+runtime growth.
+
+Peak process memory was not measured.
+
+### Experimental configuration
+
+| Component | Configuration |
+|---|---|
+| Processor | Intel Core i7-11800H |
+| Physical memory | 23.77 GiB |
+| Operating system | Windows 11 |
+| Python | 3.13.3 |
+| NumPy | 2.3.2 |
+| SciPy | 1.18.1 |
+| Matplotlib | 3.11.1 |
+| Random seed | 42 |
+| Interior obstacle probability | 0.20 |
+| Measured runs per environment | 3 |
+
+### Reproduce the experiments
+
+Run the standard demonstrations and default benchmarks:
+
+```bash
+python main.py --benchmarks
+```
+
+Run the complete six-size synthetic benchmark and the official maze:
 
 ```bash
 python -c "from main import run_benchmarks; run_benchmarks(sizes=(20,50,100,200,500,1000), obstacle_ratio=0.20, seed=42)"
 ```
 
-Reproduced execution times may differ depending on hardware, operating-system scheduling and software versions.
+Reproduced execution times may differ depending on hardware,
+software versions and operating-system scheduling.
 
-Running the demonstrations and benchmarks regenerates files in the results directory. Use a separate repository copy if the original recorded results need to be preserved.
+> [!NOTE]
+> Running demonstrations and benchmarks regenerates files in `results/`.
+> Use a separate repository copy to preserve the original recorded
+> experimental outputs.
 
 ## Testing
 
-Run the complete test suite:
+Execute the complete automated test suite:
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
+
+### Test coverage
 
 | Test category | Passed |
 |---|---:|
@@ -274,32 +519,74 @@ python -m unittest discover -s tests -p "test_*.py" -v
 | Visualization | 20 |
 | **Total** | **127** |
 
-Failures: 0.
+### Continuous integration
 
-Python compilation also passed.
+The GitHub Actions workflow verifies:
 
-[Verified post-merge CI execution](https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner/actions/runs/48051329919).
+- Python 3.11 and Python 3.13 compatibility.
+- Dependency installation.
+- Python compilation.
+- All unit and integration tests.
+- Both official environment demonstrations.
+- Independent correctness validation.
+- Reference result checks.
+- Generation of the six official environment figures.
 
-## Generated results
+The full suite and both demonstrations passed on both Python
+versions in the verified polishing-branch CI execution.
 
-All required generated outputs are located in the results directory:
+[View verified CI results](https://github.com/AliIbrahim174/SBES252-Wavefront-Path-Planner/actions/runs/48102872579)
 
-- [Small environment](results/small_environment.png)
-- [Small value map](results/small_value_map.png)
-- [Small trajectory](results/small_trajectory.png)
-- [Large maze environment](results/big_maze_environment.png)
-- [Large maze value map](results/big_maze_value_map.png)
-- [Large maze trajectory](results/big_maze_trajectory.png)
-- [Runtime comparison](results/runtime_comparison.png)
-- [Benchmark measurements](results/benchmark_results.csv)
+## Generated Outputs
 
-## Project documentation
+| Environment | Environment figure | Value map | Trajectory |
+|---|---|---|---|
+| Small example | [PNG](results/small_environment.png) | [PNG](results/small_value_map.png) | [PNG](results/small_trajectory.png) |
+| Large maze | [PNG](results/big_maze_environment.png) | [PNG](results/big_maze_value_map.png) | [PNG](results/big_maze_trajectory.png) |
 
-- [Official assignment](docs/SBES%20252%20-%20Project%201.pdf)
-- [Project implementation guide](docs/PROJECT_GUIDE.md)
-- [Data fixtures](data/README.md)
-- [Contributor instructions](AGENTS.md)
+Additional experimental outputs:
 
-The final academic report and demonstration video accompany the coursework submission.
+- [Benchmark measurements — CSV](results/benchmark_results.csv)
+- [Runtime comparison — PNG](results/runtime_comparison.png)
 
-This repository is maintained privately for academic coursework.
+## Contributors
+
+Developed collaboratively as part of SBES252 — Algorithms in Medicine.
+
+| Contributor | Responsibility | Documentation |
+|---|---|---|
+| [@AliIbrahim174](https://github.com/AliIbrahim174) | Member 1 — Grid, loaders, planner integration and coordination | [Contribution](docs/member-1.md) |
+| [@Ahmedattay](https://github.com/Ahmedattay) | Member 2 — FIFO queue and wavefront BFS | [Contribution](docs/member-2.md) |
+| [@Nabolya](https://github.com/Nabolya) | Member 3 — Trajectory, validators and integration tests | [Contribution](docs/member-3.md) |
+| [@rreemmkk0044](https://github.com/rreemmkk0044) | Member 4 — Visualization, synthetic environments and benchmarking | [Contribution](docs/member-4.md) |
+
+The individual contribution documents record implementation
+responsibilities, design decisions, testing, debugging and
+AI-assistance disclosures.
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [Official assignment](docs/SBES%20252%20-%20Project%201.pdf) | Original coursework requirements |
+| [Project implementation guide](docs/PROJECT_GUIDE.md) | Engineering contracts and project development plan |
+| [Data documentation](data/README.md) | Official input files and reference fixtures |
+| [Contributor instructions](AGENTS.md) | Development workflow and ownership guidelines |
+
+## Academic Context
+
+This project was developed for the Algorithms in Medicine course
+at Cairo University, Faculty of Engineering.
+
+The final technical report and demonstration video accompany
+the academic submission.
+
+The repository is maintained privately for coursework.
+
+---
+
+<p align="center">
+  <strong>Wavefront Path Planner</strong>
+  <br>
+  SBES252 · Cairo University · 2026
+</p>
